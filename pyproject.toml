@@ -20,7 +20,7 @@ build = [
     "Cython>=3.1.0",
     "ninja",
 ]
-test = [
+test-c-extending = [
     "pytest==9.1.1",
     "pytest-xdist",
     "pytest-timeout",
@@ -28,10 +28,6 @@ test = [
     "Cython",
     "meson",
     "ninja; sys_platform != \"emscripten\"",
-    "charset-normalizer",
-    "pytest-cov==7.1.0",
-    "numpy_quaddtype; python_version < \"3.15\" and sys_platform == \"darwin\"",
-    "hypothesis==6.170.14",
 ]
 openblas32 = [
     "scipy-openblas32==0.3.34.481.5",
@@ -46,7 +42,4 @@ test-core = [
     "pytest-xdist",
     "pytest-timeout",
     "tzdata",
-]
-hypothesis = [
-    "hypothesis==6.170.14",
 ]
