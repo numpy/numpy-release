@@ -1,4 +1,5 @@
 set -xe
+set -o pipefail
 
 PROJECT_DIR="${1:?}"
 NUMPY_SRC_DIR="${2:?}"
@@ -24,6 +25,7 @@ if [[ $(python -c"import sys; print(sys.maxsize)") < $(python -c"import sys; pri
 fi
 
 # Install OpenBLAS from scipy-openblas32|64
+OPENBLAS=""
 if [[ "$INSTALL_OPENBLAS" = "true" ]] ; then
     # By default, use scipy-openblas64
     # On 32-bit platforms and on win-arm64, use scipy-openblas32
@@ -41,34 +43,41 @@ uv --version
 # wheels.yml verifies it still matches numpy's dependency groups
 PYTHON_EXE="$(python -c 'import sys; print(sys.executable)')"
 
-function install_group {
-    uv export --project "$PROJECT_DIR" --no-default-groups --group ${1:?} --no-emit-project --frozen | \
+install_groups() {
+    uv export --project "$PROJECT_DIR" --no-default-groups --no-emit-project --frozen "$@" | \
         uv pip install --python "$PYTHON_EXE" --no-deps --require-hashes -r -
 }
 
-# When cross-compiling, we need to temporarily modify the virtual environment in order
-# to install for the build platform, not the host platform.
-site_packages=$(python3 -c '
-import sys
-print(next(entry for entry in sys.path if entry.endswith("site-packages")))
-')
-cross_pth="$site_packages/_cross_venv.pth"
-if [ -e "$cross_pth" ]; then
+install_mobile_build_tools() (
+    local cross_files=("${VIRTUAL_ENV:?cibuildwheel virtual environment is required}"/lib/python*/site-packages/_cross_venv.pth)
+    local cross_pth="${cross_files[0]}"
+    if [[ ${#cross_files[@]} != 1 || ! -f "$cross_pth" || -e "$cross_pth.disabled" ]]; then
+        echo "Expected one active _cross_venv.pth in $VIRTUAL_ENV" >&2
+        exit 1
+    fi
+
+    # Disable cibuildwheel's target metadata while installing native build tools.
     mv "$cross_pth" "$cross_pth.disabled"
-fi
+    trap 'mv "$cross_pth.disabled" "$cross_pth"' EXIT
+    install_groups --group build
+)
 
-install_group build
-
-if [ -e "$cross_pth.disabled" ]; then
-    mv "$cross_pth.disabled" "$cross_pth"
-fi
-
-# uv caches each virtual environment's platform, so we need to clear that before
-# installing OpenBLAS for the host platform.
-uv cache clear
-if [ -n "$OPENBLAS" ]; then
-    install_group $OPENBLAS
-fi
+case "${CIBUILDWHEEL_BUILD_IDENTIFIER:-}" in
+    *-android_*|*-ios_*)
+        # Probe platform metadata afresh for build tools and target OpenBLAS.
+        UV_NO_CACHE=true install_mobile_build_tools
+        if [[ -n "$OPENBLAS" ]]; then
+            UV_NO_CACHE=true install_groups --group "$OPENBLAS"
+        fi
+        ;;
+    *)
+        groups=(--group build)
+        if [[ -n "$OPENBLAS" ]]; then
+            groups+=(--group "$OPENBLAS")
+        fi
+        install_groups "${groups[@]}"
+        ;;
+esac
 
 # Configure the pkg-config file for OpenBLAS
 if [[ "$INSTALL_OPENBLAS" = "true" ]] ; then
