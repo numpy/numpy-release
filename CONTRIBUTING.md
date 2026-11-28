@@ -10,7 +10,7 @@ have commit access.
 
 Every build and test dependency is pinned, with hashes, in `uv.lock`. The dependency
 groups it pins live in the committed `pyproject.toml`, which is *generated* from the
-`build`, `test`, `openblas32`, `openblas64`, `test-core`, `hypothesis` groups from
+`build`, `test-c-extending`, `openblas32`, `openblas64`, and `test-core` groups from
 the `pyproject.toml` of`numpy/numpy`. It needs to be consistent with the `numpy/numpy`
 commit this  branch builds (`SOURCE_REF_TO_BUILD` in`.github/workflows/wheels.yml`). The
 build scripts install from the lock file with `uv export --require-hashes`.
@@ -19,7 +19,7 @@ Locking numpy's own `pyproject.toml` would work too, but it would pin all of its
 dependency groups - `doc`, `dev`, `typecheck` and the rest - which is about 180 extra
 packages that are never installed here, and a lock file six times the size.
 
-Because `pyproject.toml` is a copy, it goes stale whenever numpy changes those three
+Because `pyproject.toml` is a copy, it goes stale whenever numpy changes those
 groups. The `check_lock` CI job uses `tools/sync_dependency_groups.py` to
 generate a `pyproject.toml` from `numpy/numpy`, diffs it against the committed one (in
 this repository), and then runs `uv lock --check`, before any wheels are built.
@@ -59,7 +59,7 @@ For `uv.lock` itself, worth checking on top of the version changes:
 
   ```bash
   uv export --frozen --no-hashes --no-emit-project --no-default-groups \
-      --group build --group openblas32 --group test-core --group test --group openblas64
+      --group build --group openblas32 --group test-core --group test-c-extending --group openblas64
   ```
 
 

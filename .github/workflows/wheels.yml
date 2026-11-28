@@ -84,7 +84,7 @@ jobs:
             echo '## Build and test dependencies for this run'
             echo '```'
             uv export --frozen --no-hashes --no-emit-project --no-default-groups \
-              --group build --group openblas32 --group openblas64 --group test
+              --group build --group openblas32 --group openblas64 --group test-c-extending
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -291,7 +291,7 @@ jobs:
           # build and install the sdist in a fresh venv, populated by the same
           # `uv sync` from the same lock file as the build environment above
           export UV_PROJECT_ENVIRONMENT=$GITHUB_WORKSPACE/numpy-src/dist/test
-          uv sync --project $GITHUB_WORKSPACE --python-preference only-managed --frozen --no-default-groups --group build --group test
+          uv sync --project $GITHUB_WORKSPACE --python-preference only-managed --frozen --no-default-groups --group build --group test-c-extending
           source test/bin/activate
           uv pip install --no-deps --no-build-isolation -v *.gz
 
