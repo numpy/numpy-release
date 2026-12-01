@@ -54,8 +54,8 @@ repair-wheel-command = ""
 
 [[tool.cibuildwheel.overrides]]
 select = ["*-android*", "*-ios*"]
+# Test requirements are installed via CIBW_TEST_REQUIRES in wheels.yml.
 before-test = ""
-test-groups = ["test-core"]
 
 [[tool.cibuildwheel.overrides]]
 select = ["*-android*", "*-ios*", "*-pyodide*"]

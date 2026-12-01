@@ -209,8 +209,23 @@ jobs:
             echo "CIBW_ENVIRONMENT_MACOS=PKG_CONFIG_PATH=$PWD/.openblas" >> "$GITHUB_ENV"
           fi
 
+      - name: Mobile setup
+        if: startsWith(matrix.buildplat[1], 'android_') || startsWith(matrix.buildplat[1], 'ios_')
+        run: |
+          # Mobile platforms use a testbed app, which needs its test requirements to be
+          # installed by cibuildwheel. This doesn't support hash checking, but that
+          # isn't critical, because test requirements can't alter the wheel.
+          (
+            echo "CIBW_TEST_REQUIRES<<EOF"
+            # Ignore comment lines, and wrap each line in quotes.
+            uv export --only-group test-core --frozen --no-hashes \
+              | grep -v '^ *#' \
+              | sed -E 's/^(.*)$/"\1"/'
+            echo "EOF"
+          ) >> "$GITHUB_ENV"
+
       - name: Android setup
-        if: startsWith(matrix.buildplat[1], 'android')
+        if: startsWith(matrix.buildplat[1], 'android_')
         run: |
           # https://github.com/pypa/cibuildwheel/issues/3079
           mkdir -p ~/.gradle/init.d
