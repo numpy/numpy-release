@@ -4,7 +4,7 @@ env:
   # A tag or branch name or a commit hash for the numpy/numpy repo, for which
   # to build wheels. This is normally set to `main` in the main branch of this
   # repo, and to a tag name (e.g., `v2.3.2`) on a release branch.
-  SOURCE_REF_TO_BUILD: main
+  SOURCE_REF_TO_BUILD: maintenance/2.6.x
   UV_VERSION: "0.13.6"
   UV_HASH: "f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645"
 
@@ -75,7 +75,7 @@ jobs:
           # See CONTRIBUTING.md for how to regenerate these files. The cooldown the
           # lock was generated with is recorded in it, and has to be repeated here.
           python3 tools/sync_dependency_groups.py numpy-src | diff -u pyproject.toml -
-          uv lock --check --exclude-newer "7 days"
+          uv lock --check
 
       - name: Record the pins that will be used
         run: |
