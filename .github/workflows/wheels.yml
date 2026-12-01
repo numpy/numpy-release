@@ -209,6 +209,13 @@ jobs:
             echo "CIBW_ENVIRONMENT_MACOS=PKG_CONFIG_PATH=$PWD/.openblas" >> "$GITHUB_ENV"
           fi
 
+      - name: Android setup
+        if: startsWith(matrix.buildplat[1], 'android')
+        run: |
+          # https://github.com/pypa/cibuildwheel/issues/3079
+          mkdir -p ~/.gradle/init.d
+          cp .github/workflows/maven_central_mirror.gradle ~/.gradle/init.d
+
       - name: Pyodide setup
         if: ${{ matrix.buildplat[1] == 'pyodide_wasm32' }}
         run: |
