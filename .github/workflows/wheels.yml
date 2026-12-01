@@ -229,7 +229,7 @@ jobs:
         run: |
           # https://github.com/pypa/cibuildwheel/issues/3079
           mkdir -p ~/.gradle/init.d
-          cp .github/workflows/maven_central_mirror.gradle ~/.gradle/init.d
+          cp tools/wheels/maven_central_mirror.gradle ~/.gradle/init.d
 
       - name: Pyodide setup
         if: ${{ matrix.buildplat[1] == 'pyodide_wasm32' }}
