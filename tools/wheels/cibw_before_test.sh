@@ -9,9 +9,9 @@ PYTHON_EXE="$(python -c 'import sys; print(sys.executable)')"
 PLATFORM=$(python -c "import sys;print(sys.platform)")
 
 if [[ "$PLATFORM" = "emscripten" ]] ; then
-  TEST_GRP="--only-group test-core --only-group hypothesis"
+  TEST_GRP="--only-group test-core"
 else
-  TEST_GRP="--only-group test"
+  TEST_GRP="--only-group test-c-extending"
 fi
 
 uv export --project "$PROJECT_DIR" $TEST_GRP --frozen | \

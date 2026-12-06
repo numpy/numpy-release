@@ -75,7 +75,7 @@ jobs:
           # See CONTRIBUTING.md for how to regenerate these files. The cooldown the
           # lock was generated with is recorded in it, and has to be repeated here.
           python3 tools/sync_dependency_groups.py numpy-src | diff -u pyproject.toml -
-          uv lock --check --exclude-newer "7 days"
+          uv lock --check --exclude-newer "4 days"
 
       - name: Record the pins that will be used
         run: |
@@ -84,7 +84,7 @@ jobs:
             echo '## Build and test dependencies for this run'
             echo '```'
             uv export --frozen --no-hashes --no-emit-project --no-default-groups \
-              --group build --group openblas32 --group openblas64 --group test
+              --group build --group openblas32 --group openblas64 --group test-c-extending
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -117,27 +117,24 @@ jobs:
           - [ubuntu-24.04, android_x86_64]
           - [macos-26, ios_arm64_iphoneos]
           - [macos-26, ios_arm64_iphonesimulator]
-        python: ["cp312", "cp313", "cp314", "cp314t", "cp315", "cp315t"]
+        python: ["cp313", "cp314", "cp314t", "cp315", "cp315t"]
         exclude:
           - buildplat: [ macos-15-intel, macosx_x86_64, openblas ]
             python: "cp314t"
-          # Mobile platforms require Python 3.13 or later, and don't support free-
-          # threading yet.
-          - {buildplat: [ubuntu-24.04, android_arm64_v8a], python: cp312}
+          # Mobile platforms don't support free-threading yet.
           - {buildplat: [ubuntu-24.04, android_arm64_v8a], python: cp314t}
           - {buildplat: [ubuntu-24.04, android_arm64_v8a], python: cp315t}
-          - {buildplat: [ubuntu-24.04, android_x86_64], python: cp312}
           - {buildplat: [ubuntu-24.04, android_x86_64], python: cp314t}
           - {buildplat: [ubuntu-24.04, android_x86_64], python: cp315t}
-          - {buildplat: [macos-26, ios_arm64_iphoneos], python: cp312}
           - {buildplat: [macos-26, ios_arm64_iphoneos], python: cp314t}
           - {buildplat: [macos-26, ios_arm64_iphoneos], python: cp315t}
-          - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp312}
           - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp314t}
           - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp315t}
         include:
-          - buildplat: [ ubuntu-22.04, pyodide_wasm32, "" ]
+          - buildplat: [ ubuntu-24.04, pyodide_wasm32, "" ] # pyemscripten_2026_0
             python: "cp314"
+          - buildplat: [ ubuntu-24.04, pyodide_wasm32, "" ] # pyemscripten_2026_5
+            python: "cp315"
 
     steps:
       - name: Checkout numpy-release
@@ -273,7 +270,7 @@ jobs:
 # -------------------------------------------------------------------------------------
   build_sdist:
     name: Build sdist
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.repository == 'numpy/numpy-release'
     needs: [ check_lock ]
     steps:
@@ -325,7 +322,7 @@ jobs:
           # build and install the sdist in a fresh venv, populated by the same
           # `uv sync` from the same lock file as the build environment above
           export UV_PROJECT_ENVIRONMENT=$GITHUB_WORKSPACE/numpy-src/dist/test
-          uv sync --project $GITHUB_WORKSPACE --python-preference only-managed --frozen --no-default-groups --group build --group test
+          uv sync --project $GITHUB_WORKSPACE --python-preference only-managed --frozen --no-default-groups --group build --group test-c-extending
           source test/bin/activate
           uv pip install --no-deps --no-build-isolation -v *.gz
 
@@ -358,13 +355,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-
-      - name: Remove wasm wheels
-        run: |
-          cd dist
-          ls -al
-          rm -r *wasm*
-          ls -al
 
       - name: Publish
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -421,13 +411,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-
-      - name: Remove wasm wheels
-        run: |
-          cd dist
-          ls -al
-          rm -r *wasm*
-          ls -al
 
       - name: Publish
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
