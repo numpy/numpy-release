@@ -8,17 +8,20 @@ distribution.
 
 """
 import argparse
+import os
 import pathlib
 import re
 import sys
 
 
-def check_text(text):
-    ok = "Copyright (c)" in text and re.search(
-        r"This binary distribution of \w+ also bundles the following software",
-        text,
+def check_text(text, *, require_bundle_notice=True):
+    return "Copyright (c)" in text and (
+        not require_bundle_notice
+        or re.search(
+            r"This binary distribution of \w+ also bundles the following software",
+            text,
+        ) is not None
     )
-    return ok
 
 
 def main():
@@ -42,7 +45,12 @@ def main():
     with open(license_txt, encoding="utf-8") as f:
         text = f.read()
 
-    ok = check_text(text)
+    # macOS Accelerate builds use a system library and hence don't need the
+    # bundled licenses for OpenBLAS, LAPACK and libgfortran
+    uses_accelerate = (
+        sys.platform == "darwin" and os.environ.get("INSTALL_OPENBLAS") == "false"
+    )
+    ok = check_text(text, require_bundle_notice=not uses_accelerate)
     if not ok:
         print(
             f"ERROR: License text {license_txt} does not contain expected "
