@@ -93,7 +93,7 @@ jobs:
     if: github.repository == 'numpy/numpy-release'
     name: ${{ matrix.python }}-${{ matrix.buildplat[1] }} ${{ matrix.buildplat[2] }}
     runs-on: ${{ matrix.buildplat[0] }}
-    # FIXME re-enable once cooldown period has passed: needs: [check_lock]
+    needs: [check_lock]
     strategy:
       # Ensure that a wheel builder finishes even if another fails
       fail-fast: false
@@ -189,7 +189,7 @@ jobs:
           echo "CIBW_ENVIRONMENT_WINDOWS=PKG_CONFIG_PATH=$CIBW" >> $env:GITHUB_ENV
 
       - name: Setup macOS
-        if: startsWith(matrix.buildplat[0], 'macos')
+        if: startsWith(matrix.buildplat[1], 'macosx_')
         env:
           BLAS_BACKEND: ${{ matrix.buildplat[2] }}
         run: |
@@ -212,14 +212,14 @@ jobs:
           # Mobile platforms use a testbed app, which needs its test requirements to be
           # installed by cibuildwheel. This doesn't support hash checking, but that
           # isn't critical, because test requirements can't alter the wheel.
-          (
+          set -o pipefail
+          {
             echo "CIBW_TEST_REQUIRES<<EOF"
-            # Ignore comment lines, and wrap each line in quotes.
-            uv export --only-group test-core --frozen --no-hashes \
-              | grep -v '^ *#' \
-              | sed -E 's/^(.*)$/"\1"/'
+            # Quote each requirement so cibuildwheel preserves markers with spaces.
+            uv export --only-group test-core --frozen --no-hashes --no-header --no-annotate \
+              | sed 's/.*/"&"/'
             echo "EOF"
-          ) >> "$GITHUB_ENV"
+          } >> "$GITHUB_ENV"
 
       - name: Android setup
         if: startsWith(matrix.buildplat[1], 'android_')
@@ -227,11 +227,6 @@ jobs:
           # https://github.com/pypa/cibuildwheel/issues/3079
           mkdir -p ~/.gradle/init.d
           cp tools/wheels/maven_central_mirror.gradle ~/.gradle/init.d
-
-      - name: Pyodide setup
-        if: ${{ matrix.buildplat[1] == 'pyodide_wasm32' }}
-        run: |
-          echo "CIBW_ENVIRONMENT_PYODIDE=INSTALL_OPENBLAS=false" >> "$GITHUB_ENV"
 
       - name: Build wheels
         uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5

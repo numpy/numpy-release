@@ -71,6 +71,7 @@ test-command = """
 [tool.cibuildwheel.pyodide]
 # Pyodide ensures that the wheels are already repaired by auditwheel-emscripten
 repair-wheel-command = ""
+environment.INSTALL_OPENBLAS = "false"
 
 [tool.cibuildwheel.pyodide.config-settings]
 build-dir = "build"
