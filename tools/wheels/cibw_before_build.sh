@@ -4,16 +4,18 @@ set -o pipefail
 PROJECT_DIR="${1:?}"
 NUMPY_SRC_DIR="${2:?}"
 
-# Update license
-echo "" >> $NUMPY_SRC_DIR/LICENSE.txt
-echo "----" >> $NUMPY_SRC_DIR/LICENSE.txt
-echo "" >> $NUMPY_SRC_DIR/LICENSE.txt
-if [[ $RUNNER_OS == "Linux" ]] ; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_linux.txt >> $NUMPY_SRC_DIR/LICENSE.txt
-elif [[ $RUNNER_OS == "macOS" ]]; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_osx.txt >> $NUMPY_SRC_DIR/LICENSE.txt
-elif [[ $RUNNER_OS == "Windows" ]]; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_win32.txt >> $NUMPY_SRC_DIR/LICENSE.txt
+# iOS and desktop macOS Accelerate builds use the system framework.
+build_identifier=${CIBUILDWHEEL_BUILD_IDENTIFIER:-}
+if [[ $build_identifier != *-ios_* &&
+      ! ( $build_identifier == *-macosx_* && ${INSTALL_OPENBLAS:-true} == false ) ]]; then
+    {
+        printf '\n----\n\n'
+        case "$RUNNER_OS" in
+            Linux) cat "$PROJECT_DIR/tools/wheels/LICENSE_linux.txt" ;;
+            macOS) cat "$PROJECT_DIR/tools/wheels/LICENSE_osx.txt" ;;
+            Windows) cat "$PROJECT_DIR/tools/wheels/LICENSE_win32.txt" ;;
+        esac
+    } >> "$NUMPY_SRC_DIR/LICENSE.txt"
 fi
 
 # use scipy-openblas by default
@@ -62,7 +64,7 @@ install_mobile_build_tools() (
     install_groups --group build
 )
 
-case "${CIBUILDWHEEL_BUILD_IDENTIFIER:-}" in
+case "$build_identifier" in
     *-android_*|*-ios_*)
         # Probe platform metadata afresh for build tools and target OpenBLAS.
         UV_NO_CACHE=true install_mobile_build_tools
