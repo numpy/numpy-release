@@ -1,19 +1,21 @@
 set -xe
+set -o pipefail
 
-PROJECT_DIR="${1:-$PWD}"
-NUMPY_SRC_DIR="${1:-$PWD}/numpy-src"
+PROJECT_DIR="${1:?}"
+NUMPY_SRC_DIR="${2:?}"
 
-
-# Update license
-echo "" >> $NUMPY_SRC_DIR/LICENSE.txt
-echo "----" >> $NUMPY_SRC_DIR/LICENSE.txt
-echo "" >> $NUMPY_SRC_DIR/LICENSE.txt
-if [[ $RUNNER_OS == "Linux" ]] ; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_linux.txt >> $NUMPY_SRC_DIR/LICENSE.txt
-elif [[ $RUNNER_OS == "macOS" ]]; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_osx.txt >> $NUMPY_SRC_DIR/LICENSE.txt
-elif [[ $RUNNER_OS == "Windows" ]]; then
-    cat $PROJECT_DIR/tools/wheels/LICENSE_win32.txt >> $NUMPY_SRC_DIR/LICENSE.txt
+# iOS and desktop macOS Accelerate builds use the system framework.
+build_identifier=${CIBUILDWHEEL_BUILD_IDENTIFIER:-}
+if [[ $build_identifier != *-ios_* &&
+      ! ( $build_identifier == *-macosx_* && ${INSTALL_OPENBLAS:-true} == false ) ]]; then
+    {
+        printf '\n----\n\n'
+        case "$RUNNER_OS" in
+            Linux) cat "$PROJECT_DIR/tools/wheels/LICENSE_linux.txt" ;;
+            macOS) cat "$PROJECT_DIR/tools/wheels/LICENSE_osx.txt" ;;
+            Windows) cat "$PROJECT_DIR/tools/wheels/LICENSE_win32.txt" ;;
+        esac
+    } >> "$NUMPY_SRC_DIR/LICENSE.txt"
 fi
 
 # use scipy-openblas by default
@@ -24,8 +26,8 @@ if [[ $(python -c"import sys; print(sys.maxsize)") < $(python -c"import sys; pri
     export INSTALL_OPENBLAS=false
 fi
 
-OPENBLAS_GRP=""
 # Install OpenBLAS from scipy-openblas32|64
+OPENBLAS=""
 if [[ "$INSTALL_OPENBLAS" = "true" ]] ; then
     # By default, use scipy-openblas64
     # On 32-bit platforms and on win-arm64, use scipy-openblas32
@@ -34,7 +36,6 @@ if [[ "$INSTALL_OPENBLAS" = "true" ]] ; then
     if [[ $RUNNER_ARCH == "ARM64" && $RUNNER_OS == "Windows" ]] ; then
         OPENBLAS=openblas32
     fi
-    OPENBLAS_GRP="--group $OPENBLAS"
 fi
 
 # install build dependencies via uv
@@ -43,8 +44,42 @@ uv --version
 # the lock file lives in this repo, not in the numpy checkout; the check_lock job in
 # wheels.yml verifies it still matches numpy's dependency groups
 PYTHON_EXE="$(python -c 'import sys; print(sys.executable)')"
-uv export --project "$PROJECT_DIR" --no-default-groups --group build --no-emit-project $OPENBLAS_GRP --frozen | \
-    uv pip install --python "$PYTHON_EXE" --no-deps --require-hashes -r -
+
+install_groups() {
+    uv export --project "$PROJECT_DIR" --no-default-groups --no-emit-project --frozen "$@" | \
+        uv pip install --python "$PYTHON_EXE" --no-deps --require-hashes -r -
+}
+
+install_mobile_build_tools() (
+    local cross_files=("${VIRTUAL_ENV:?cibuildwheel virtual environment is required}"/lib/python*/site-packages/_cross_venv.pth)
+    local cross_pth="${cross_files[0]}"
+    if [[ ${#cross_files[@]} != 1 || ! -f "$cross_pth" || -e "$cross_pth.disabled" ]]; then
+        echo "Expected one active _cross_venv.pth in $VIRTUAL_ENV" >&2
+        exit 1
+    fi
+
+    # Disable cibuildwheel's target metadata while installing native build tools.
+    mv "$cross_pth" "$cross_pth.disabled"
+    trap 'mv "$cross_pth.disabled" "$cross_pth"' EXIT
+    install_groups --group build
+)
+
+case "$build_identifier" in
+    *-android_*|*-ios_*)
+        # Probe platform metadata afresh for build tools and target OpenBLAS.
+        UV_NO_CACHE=true install_mobile_build_tools
+        if [[ -n "$OPENBLAS" ]]; then
+            UV_NO_CACHE=true install_groups --group "$OPENBLAS"
+        fi
+        ;;
+    *)
+        groups=(--group build)
+        if [[ -n "$OPENBLAS" ]]; then
+            groups+=(--group "$OPENBLAS")
+        fi
+        install_groups "${groups[@]}"
+        ;;
+esac
 
 # Configure the pkg-config file for OpenBLAS
 if [[ "$INSTALL_OPENBLAS" = "true" ]] ; then
