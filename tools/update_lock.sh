@@ -12,5 +12,5 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 uv run --no-project --quiet python tools/sync_dependency_groups.py "${NUMPY_SRC:-../numpy}" \
     > pyproject.toml.tmp
 mv pyproject.toml.tmp pyproject.toml
-uv lock "$@"
-uv lock --check
+uv lock --exclude-newer "4 days" "$@"
+uv lock --check --exclude-newer "4 days"
