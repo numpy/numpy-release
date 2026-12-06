@@ -35,7 +35,7 @@ This expects a `numpy/numpy` checkout at `../numpy`, at the commit named by
 `SOURCE_REF_TO_BUILD`; set `$NUMPY_SRC` if yours lives somewhere else. Use a `uv` at
 least as new as CI's `UV_VERSION` - older ones write a different lock file format.
 
-Releases published within the last 7 days are ignored, so that a version published in the
+Releases published within the last 4 days are ignored, so that a version published in the
 last few days can't end up in a build. uv writes that window into the lock file and
 `uv lock --check` only passes when given the *same* value, so it is hardcoded in two
 places that have to agree: the `check_lock` job in `wheels.yml`, and
