@@ -132,6 +132,11 @@ jobs:
           - {buildplat: [macos-26, ios_arm64_iphoneos], python: cp315t}
           - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp314t}
           - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp315t}
+          # Android/iOS not supported on Python 3.12
+          - {buildplat: [ubuntu-24.04, android_arm64_v8a], python: cp312}
+          - {buildplat: [ubuntu-24.04, android_x86_64], python: cp312}
+          - {buildplat: [macos-26, ios_arm64_iphoneos], python: cp312}
+          - {buildplat: [macos-26, ios_arm64_iphonesimulator], python: cp312}
         include:
           - buildplat: [ ubuntu-24.04, pyodide_wasm32, "" ] # pyemscripten_2026_0
             python: "cp314"
