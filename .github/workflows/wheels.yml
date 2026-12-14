@@ -222,13 +222,6 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_ENV"
 
-      - name: Android setup
-        if: startsWith(matrix.buildplat[1], 'android_')
-        run: |
-          # https://github.com/pypa/cibuildwheel/issues/3079
-          mkdir -p ~/.gradle/init.d
-          cp tools/wheels/maven_central_mirror.gradle ~/.gradle/init.d
-
       - name: Build wheels
         uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         with:
